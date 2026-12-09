@@ -6,26 +6,28 @@
 <!-- cargo-rdme start -->
 
 **light-poseidon** is a [Poseidon](https://eprint.iacr.org/2019/458) hash
-implementation in Rust created for [Light Protocol](https://www.lightprotocol.com/).
+implementation in Rust, forked from
+[Light Protocol's light-poseidon](https://github.com/Lightprotocol/light-poseidon).
+
+`Poseidon::<ark_bn254::Fr>::new_circom` keeps the original BN254 API and
+matches [circomlib](https://github.com/iden3/circomlib) for 1 to 16 inputs.
+`Poseidon::<ark_bls12_381::Fr>::new_circom` uses the BLS12-381 scalar field.
 
 ## Parameters
 
-The library provides pre-generated parameters over the BN254 curve, however
-it can work with any parameters provided as long as developers take care
-of generating the round constants.
+Both parameter sets accept 1 to 16 inputs (state width 2 to 17) and use
+x^5 S-boxes with 8 full rounds. Partial rounds depend on the curve:
 
-Parameters provided by the library are:
+* BN254, from circomlib: *[56, 57, 56, 60, 60, 63, 64, 63, 60, 66, 60, 65, 70, 60, 64, 68]*
+* BLS12-381, from [poseidon-bls12381-circom](https://github.com/jmagan/poseidon-bls12381-circom): *[56, 56, 56, 56, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57]*
 
-* *x^5* S-boxes
-* width - *2 ≤ t ≤ 13*
-* inputs - *1 ≤ n ≤ 12*
-* 8 full rounds and partial rounds depending on *t*: *[56, 57, 56, 60, 60, 63, 64, 63, 60, 66, 60, 65]*
+The hasher can also run with any other parameters supplied by the caller.
 
-The parameters can be generated with:
+Regenerate the Rust constants from the vendored circom file with:
 
 ```bash
 cargo xtask generate-poseidon-parameters
-````
+```
 
 ## Output type
 
@@ -42,13 +44,34 @@ of returning the calculated hash in different representations:
 ## Examples
 
 Example with two simple big-endian byte inputs (converted to field elements)
-and BN254-based parameters provided by the library, with
+and BN254 parameters provided by the library, with
 [`PoseidonBytesHasher`](https://docs.rs/light-poseidon/latest/light_poseidon/trait.PoseidonHasher.html) trait and a byte array
 result:
 
 ```rust
-use light_poseidon::{Poseidon, PoseidonBytesHasher, parameters::bn254_x5};
+use light_poseidon::{Poseidon, PoseidonBytesHasher};
 use ark_bn254::Fr;
+
+let mut poseidon = Poseidon::<Fr>::new_circom(2).unwrap();
+
+let hash = poseidon.hash_bytes_be(&[&[1u8; 32], &[2u8; 32]]).unwrap();
+
+println!("{:?}", hash);
+// Should print:
+// [
+//     13, 84, 225, 147, 143, 138, 140, 28, 125, 235, 94, 3, 85, 242, 99, 25, 32,
+//     123, 132, 254, 156, 162, 206, 27, 38, 231, 53, 200, 41, 130, 25, 144
+// ]
+```
+
+Example with two simple big-endian byte inputs (converted to field elements)
+and BLS12-381 parameters provided by the library, with
+[`PoseidonBytesHasher`](https://docs.rs/light-poseidon/latest/light_poseidon/trait.PoseidonHasher.html) trait and a byte array
+result:
+
+```rust
+use light_poseidon::{Poseidon, PoseidonBytesHasher, parameters::bls12_381_x5};
+use ark_bls12_381::Fr;
 use ark_ff::{BigInteger, PrimeField};
 
 let mut poseidon = Poseidon::<Fr>::new_circom(2).unwrap();
@@ -58,8 +81,8 @@ let hash = poseidon.hash_bytes_be(&[&[1u8; 32], &[2u8; 32]]).unwrap();
 println!("{:?}", hash);
 // Should print:
 // [
-//     13, 84, 225, 147, 143, 138, 140, 28, 125, 235, 94, 3, 85, 242, 99, 25, 32, 123, 132,
-//     254, 156, 162, 206, 27, 38, 231, 53, 200, 41, 130, 25, 144
+//     82, 215, 37, 31, 178, 171, 84, 86, 188, 49, 20, 255, 148, 69, 24, 203, 183, 254,
+//     204, 133, 18, 104, 157, 178, 143, 172, 215, 114, 5, 47, 169, 66
 // ]
 ```
 
@@ -67,8 +90,8 @@ With [`PoseidonHasher`](https://docs.rs/light-poseidon/latest/light_poseidon/tra
 [`ark_ff::PrimeField`](https://docs.rs/ark_ff/latest/ark_ff/fields/prime/trait.PrimeField.html) result:
 
 ```rust
-use light_poseidon::{Poseidon, PoseidonHasher, parameters::bn254_x5};
-use ark_bn254::Fr;
+use light_poseidon::{Poseidon, PoseidonHasher, parameters::bls12_381_x5};
+use ark_bls12_381::Fr;
 use ark_ff::{BigInteger, PrimeField};
 
 let mut poseidon = Poseidon::<Fr>::new_circom(2).unwrap();
@@ -83,17 +106,18 @@ let hash = poseidon.hash(&[input1, input2]).unwrap();
 
 ## Implementation
 
-The implementation is compatible with the
-[original SageMath implementation](https://extgit.iaik.tugraz.at/krypto/hadeshash/-/tree/master/),
-but it was also inspired by the following ones:
-
-* [circomlibjs](https://github.com/iden3/circomlibjs)
-* [zero-knowledge-gadgets](https://github.com/webb-tools/zero-knowledge-gadgets)
+The BN254 and BLS12-381 permutations both use circomlib's optimized `Poseidon`
+(round constants `C`, MDS matrix `M`, pre-sparse matrix `P`, and sparse
+partial-round matrix `S`). BN254 constants are circomlib's. BLS12-381
+constants are the Poseidon255 parameters from poseidon-bls12381-circom,
+compressed by that same optimization, so the hashes match `Poseidon255`.
+Both are compatible with the
+[original SageMath implementation](https://extgit.iaik.tugraz.at/krypto/hadeshash/-/tree/master/).
 
 ## Performance
 
 This repository contains a benchmark measuring the performance of this
-Poseidon implementation for given 1 - 12 random 32 bytes inputs.
+Poseidon implementation for 1 to 16 random field inputs.
 
 To run them, simply use:
 
@@ -101,39 +125,15 @@ To run them, simply use:
 cargo bench
 ```
 
-This is the result from a host with the following hardware:
-
-* AMD Ryzen™ 9 7945HX with Radeon™ Graphics × 32
-
-```norust
-poseidon_bn254_x5_1     time:   [12.710 µs 12.735 µs 12.754 µs]
-
-poseidon_bn254_x5_2     time:   [18.948 µs 18.963 µs 18.990 µs]
-
-poseidon_bn254_x5_3     time:   [26.607 µs 26.611 µs 26.615 µs]
-
-poseidon_bn254_x5_4     time:   [38.507 µs 38.513 µs 38.519 µs]
-
-poseidon_bn254_x5_5     time:   [51.024 µs 51.031 µs 51.039 µs]
-
-poseidon_bn254_x5_6     time:   [68.368 µs 68.375 µs 68.385 µs]
-
-poseidon_bn254_x5_7     time:   [86.819 µs 86.886 µs 86.968 µs]
-
-poseidon_bn254_x5_8     time:   [105.38 µs 105.49 µs 105.61 µs]
-
-poseidon_bn254_x5_9     time:   [121.99 µs 122.00 µs 122.01 µs]
-
-poseidon_bn254_x5_10    time:   [157.00 µs 157.02 µs 157.05 µs]
-
-poseidon_bn254_x5_11    time:   [170.01 µs 170.04 µs 170.07 µs]
-
-poseidon_bn254_x5_12    time:   [210.78 µs 210.81 µs 210.84 µs]
-```
-
 ## Security
 
-This library has been audited by [Veridise](https://veridise.com/). You can
-read the audit report [here](https://github.com/Lightprotocol/light-poseidon/blob/main/assets/audit.pdf).
+The original Light Protocol implementation was audited by
+[Veridise](https://veridise.com/). You can read that audit report
+[here](https://github.com/Lightprotocol/light-poseidon/blob/main/assets/audit.pdf).
+This fork keeps that permutation for custom parameters. Both built-in
+curves use circomlib's optimized permutation. BN254 uses the circomlib
+constants, including widths for 13 to 16 inputs. BLS12-381 uses the
+Poseidon255 constants from poseidon-bls12381-circom in that same optimized
+form. Those parameter sets were not part of that audit.
 
 <!-- cargo-rdme end -->

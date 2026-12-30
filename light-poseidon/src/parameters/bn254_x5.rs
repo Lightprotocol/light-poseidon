@@ -20,6 +20,8 @@ pub const PARTIAL_ROUNDS: [usize; 15] =
     [56, 57, 56, 60, 60, 63, 64, 63, 60, 66, 60, 65, 70, 60, 64];
 pub const ALPHA: u64 = 5;
 
+use alloc::vec;
+
 use crate::{PoseidonError, PoseidonParameters};
 /// Returns Poseidon parameters for the BN254 curve with the following
 /// properties:
@@ -33,7 +35,7 @@ use crate::{PoseidonError, PoseidonParameters};
 use ark_ff::PrimeField;
 // to avoid warnings when width_limit_13 feature is used
 #[allow(unused_variables)]
-pub fn get_poseidon_parameters<F: PrimeField + std::convert::From<ark_ff::BigInteger256>>(
+pub fn get_poseidon_parameters<F: PrimeField + core::convert::From<ark_ff::BigInteger256>>(
     t: u8,
 ) -> Result<PoseidonParameters<F>, PoseidonError> {
     if t == 0_u8 {

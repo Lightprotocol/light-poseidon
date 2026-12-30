@@ -128,8 +128,14 @@
 //!
 //! This library has been audited by [Veridise](https://veridise.com/). You can
 //! read the audit report [here](https://github.com/Lightprotocol/light-poseidon/blob/main/assets/audit.pdf).
+#![cfg_attr(not(feature = "std"), no_std)]
+
+extern crate alloc;
+
+use alloc::vec::Vec;
 use ark_bn254::Fr;
 use ark_ff::{BigInteger, PrimeField, Zero};
+#[cfg(feature = "std")]
 use thiserror::Error;
 
 pub mod parameters;
@@ -137,34 +143,100 @@ pub mod parameters;
 pub const HASH_LEN: usize = 32;
 pub const MAX_X5_LEN: usize = 13;
 
-#[derive(Error, Debug, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(feature = "std", derive(Error))]
 pub enum PoseidonError {
-    #[error("Invalid number of inputs: {inputs}. Maximum allowed is {max_limit} ({width} - 1).")]
+    #[cfg_attr(
+        feature = "std",
+        error("Invalid number of inputs: {inputs}. Maximum allowed is {max_limit} ({width} - 1).")
+    )]
     InvalidNumberOfInputs {
         inputs: usize,
         max_limit: usize,
         width: usize,
     },
-    #[error("Input is an empty slice.")]
+    #[cfg_attr(feature = "std", error("Input is an empty slice."))]
     EmptyInput,
-    #[error("Invalid length of the input: {len}. The length matching the modulus of the prime field is: {modulus_bytes_len}.")]
+    #[cfg_attr(
+        feature = "std",
+        error("Invalid length of the input: {len}. The length matching the modulus of the prime field is: {modulus_bytes_len}.")
+    )]
     InvalidInputLength {
         len: usize,
         modulus_bytes_len: usize,
     },
-    #[error("Failed to convert bytes {bytes:?} into a prime field element")]
+    #[cfg_attr(
+        feature = "std",
+        error("Failed to convert bytes {bytes:?} into a prime field element")
+    )]
     BytesToPrimeFieldElement { bytes: Vec<u8> },
-    #[error("Input is larger than the modulus of the prime field.")]
+    #[cfg_attr(
+        feature = "std",
+        error("Input is larger than the modulus of the prime field.")
+    )]
     InputLargerThanModulus,
-    #[error("Failed to convert a vector of bytes into an array.")]
+    #[cfg_attr(
+        feature = "std",
+        error("Failed to convert a vector of bytes into an array.")
+    )]
     VecToArray,
-    #[error("Failed to convert the number of inputs from u64 to u8.")]
+    #[cfg_attr(
+        feature = "std",
+        error("Failed to convert the number of inputs from u64 to u8.")
+    )]
     U64Tou8,
-    #[error("Failed to convert bytes to BigInt")]
+    #[cfg_attr(feature = "std", error("Failed to convert bytes to BigInt"))]
     BytesToBigInt,
-    #[error("Invalid width: {width}. Choose a width between 2 and 16 for 1 to 15 inputs.")]
+    #[cfg_attr(
+        feature = "std",
+        error("Invalid width: {width}. Choose a width between 2 and 16 for 1 to 15 inputs.")
+    )]
     InvalidWidthCircom { width: usize, max_limit: usize },
 }
+
+#[cfg(not(feature = "std"))]
+impl core::fmt::Display for PoseidonError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            PoseidonError::InvalidNumberOfInputs {
+                inputs,
+                max_limit,
+                width,
+            } => write!(
+                f,
+                "Invalid number of inputs: {inputs}. Maximum allowed is {max_limit} ({width} - 1)."
+            ),
+            PoseidonError::EmptyInput => write!(f, "Input is an empty slice."),
+            PoseidonError::InvalidInputLength {
+                len,
+                modulus_bytes_len,
+            } => write!(
+                f,
+                "Invalid length of the input: {len}. The length matching the modulus of the prime field is: {modulus_bytes_len}."
+            ),
+            PoseidonError::BytesToPrimeFieldElement { bytes } => {
+                write!(f, "Failed to convert bytes {bytes:?} into a prime field element")
+            }
+            PoseidonError::InputLargerThanModulus => {
+                write!(f, "Input is larger than the modulus of the prime field.")
+            }
+            PoseidonError::VecToArray => {
+                write!(f, "Failed to convert a vector of bytes into an array.")
+            }
+            PoseidonError::U64Tou8 => {
+                write!(f, "Failed to convert the number of inputs from u64 to u8.")
+            }
+            PoseidonError::BytesToBigInt => write!(f, "Failed to convert bytes to BigInt"),
+            PoseidonError::InvalidWidthCircom { width, .. } => write!(
+                f,
+                "Invalid width: {width}. Choose a width between 2 and 16 for 1 to 15 inputs."
+            ),
+        }
+    }
+}
+
+#[cfg(not(feature = "std"))]
+impl core::error::Error for PoseidonError {}
 
 /// Parameters for the Poseidon hash algorithm.
 pub struct PoseidonParameters<F: PrimeField> {

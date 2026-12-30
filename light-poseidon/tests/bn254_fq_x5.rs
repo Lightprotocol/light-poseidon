@@ -872,3 +872,59 @@ fn test_poseidon_bn254_padding_collision_le() {
         }
     }
 }
+
+#[test]
+fn test_poseidon_error_display_and_error_trait() {
+    fn assert_error<E: core::error::Error>(e: &E) -> String {
+        e.to_string()
+    }
+
+    assert_eq!(
+        assert_error(&PoseidonError::InvalidNumberOfInputs {
+            inputs: 3,
+            max_limit: 2,
+            width: 3,
+        }),
+        "Invalid number of inputs: 3. Maximum allowed is 2 (3 - 1)."
+    );
+    assert_eq!(
+        assert_error(&PoseidonError::EmptyInput),
+        "Input is an empty slice."
+    );
+    assert_eq!(
+        assert_error(&PoseidonError::InvalidInputLength {
+            len: 16,
+            modulus_bytes_len: 32,
+        }),
+        "Invalid length of the input: 16. The length matching the modulus of the prime field is: 32."
+    );
+    assert_eq!(
+        assert_error(&PoseidonError::BytesToPrimeFieldElement {
+            bytes: vec![1, 2, 3],
+        }),
+        "Failed to convert bytes [1, 2, 3] into a prime field element"
+    );
+    assert_eq!(
+        assert_error(&PoseidonError::InputLargerThanModulus),
+        "Input is larger than the modulus of the prime field."
+    );
+    assert_eq!(
+        assert_error(&PoseidonError::VecToArray),
+        "Failed to convert a vector of bytes into an array."
+    );
+    assert_eq!(
+        assert_error(&PoseidonError::U64Tou8),
+        "Failed to convert the number of inputs from u64 to u8."
+    );
+    assert_eq!(
+        assert_error(&PoseidonError::BytesToBigInt),
+        "Failed to convert bytes to BigInt"
+    );
+    assert_eq!(
+        assert_error(&PoseidonError::InvalidWidthCircom {
+            width: 14,
+            max_limit: 13,
+        }),
+        "Invalid width: 14. Choose a width between 2 and 16 for 1 to 15 inputs."
+    );
+}

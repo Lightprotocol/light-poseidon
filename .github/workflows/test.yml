@@ -29,6 +29,12 @@ jobs:
         with:
           command: check
 
+      - name: Run cargo check (no_std)
+        uses: actions-rs/cargo@v1
+        with:
+          command: check
+          args: -p light-poseidon --no-default-features
+
       - name: Run cargo test
         uses: actions-rs/cargo@v1
         with:

@@ -12,8 +12,7 @@ edition = "2021"
 [features]
 default = ["std"]
 std = [
-    "ark-bn254/std",
-    "ark-ff/std",
+    "ark-bn254/curve",
     "num-bigint/std",
     "dep:thiserror",
 ]
